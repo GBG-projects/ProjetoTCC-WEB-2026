@@ -24,23 +24,34 @@ export default function Signup() {
   const [loading, setLoading] = useState(false);
 
   async function createUser() {
-    if (name.length < 3 || name.length > 255) {
+    const nome = name.trim();
+    const emailLimpo = email.trim();
+
+    if (nome.length < 3 || nome.length > 255) {
+      toastErro("Seu nome deve possuir entre 3 e 255 caracteres");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (emailLimpo.length > 255 || !emailRegex.test(emailLimpo)) {
+      toastErro("Por favor, insira um e-mail válido");
+      return;
+    }
+
+    if (
+      password.length < 12 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[!@#$%^&*]/.test(password)
+    ) {
       toastErro(
-        "Seu nome deve possuir mais do que 3 caracteres e menos do que 255 caracteres",
+        "Sua senha deve possuir pelo menos 12 caracteres, uma letra minúscula [a-z], uma maiúscula [A-Z], um número [0-9] e um caractere especial [!@#$%^&*]",
       );
       return;
     }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!emailRegex.test(email)) {
-      toastErro("Por favor, insira um e-mail válido");
-      return;
-    } else if (!/[A-Z]/.test(password)) {
-      toastErro(
-        "Sua senha deve possuir pelo menos 8 caracteres, uma letra minuscula[a-z], uma maiuscula[A-Z], um numero[0-9] e um caractere especial[!@#$%^&*]",
-      );
-      return;
-    } else if (password != confirmPassword) {
+    if (password !== confirmPassword) {
       toastErro("Senha e confirmar senha estão diferentes");
       return;
     }
@@ -52,8 +63,8 @@ export default function Signup() {
       if (image) {
         formData.append("foto", image);
       }
-      formData.append("nome", name);
-      formData.append("email", email);
+      formData.append("nome", nome);
+      formData.append("email", emailLimpo);
       formData.append("senha", password);
 
       const response = await fetch(
