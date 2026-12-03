@@ -42,7 +42,7 @@ export const METODOS = {
     cor: "#4353a5",
     corClara: "rgba(34, 197, 94, 0.15)",
     rota: (sessaoId) => `${API_URL}/api/sessao-estudo/${sessaoId}/livre`,
-    path: (sessaoId, livre_id) => `/sessions-study/session/${sessaoId}/methods/livre/${livre_id}`,
+    path: (sessaoId, livre_id) => `/sessions-study/session/${sessaoId}/methods/free/${livre_id}`,
   },
   mapa_mental: {
     id: "mapa_mental",
