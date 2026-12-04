@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Timer, Check, X, Pause, Play, Sprout, Loader2, ArrowLeft } from "lucide-react";
 import styles from "./livre.module.css";
+import { toastErro } from "@/app/components/toasts/toastsPersonalizados";
 
 type Status = "ativo" | "pausado" | "concluido" | string;
 type Acao = "iniciar" | "pausar" | "concluir" | "cancelar";
@@ -48,7 +49,7 @@ export default function LivrePage({ livre_id: id, onVoltar }: LivrePageProps) {
       const res = await fetch(BASE, { cache: "no-store" });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        throw new Error(body?.message ?? "Erro ao buscar estudo livre");
+        toastErro(body?.message ?? "Erro ao buscar estudo livre");
       }
       const data: LivreData = await res.json();
       setLivre(data);
@@ -57,7 +58,7 @@ export default function LivrePage({ livre_id: id, onVoltar }: LivrePageProps) {
       setErro(null);
       return data;
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Erro ao buscar estudo livre");
+      toastErro(e instanceof Error ? e.message : "Erro ao buscar estudo livre");
       return null;
     }
   }, [BASE]);
@@ -82,7 +83,7 @@ export default function LivrePage({ livre_id: id, onVoltar }: LivrePageProps) {
       if (!res.ok || !body.success) throw new Error(body?.message ?? msgErro);
       return true;
     } catch (e) {
-      setErro(e instanceof Error ? e.message : msgErro);
+      toastErro(e instanceof Error ? e.message : msgErro);
       return false;
     } finally {
       setAcaoEmCurso(null);
