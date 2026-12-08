@@ -7,6 +7,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import "@excalidraw/excalidraw/index.css";
 import styles from "./mindMap.module.css";
 import { ArrowLeft } from "lucide-react";
+import { sanitizeElements, sanitizeFiles } from "./sanitizeMindMap";
 
 const Excalidraw = dynamic(
   async () => (await import("@excalidraw/excalidraw")).Excalidraw,
@@ -26,7 +27,7 @@ type TimerStatus = "idle" | "running" | "paused" | "finished";
 
 interface TimerState {
   status: TimerStatus;
-  acumulado: number; 
+  acumulado: number;
   inicio: number | null;
 }
 
@@ -50,13 +51,16 @@ function signature(
     .join(",")}`;
 }
 
-async function saveMindMap(mindMapId: string, doc: MindMapDocument): Promise<void> {
+async function saveMindMap(
+  mindMapId: string,
+  doc: MindMapDocument,
+): Promise<void> {
   const response = await fetch(`${API_URL}/api/mapa_mental/${mindMapId}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      elements: doc.elements,
-      files: doc.files,
+      elements: sanitizeElements(doc.elements),
+      files: sanitizeFiles(doc.files),
       background_color: doc.backgroundColor,
     }),
   });
@@ -73,8 +77,8 @@ async function loadMindMap(mindMapId: string): Promise<MindMapDocument | null> {
   }
   const data = await response.json();
   return {
-    elements: data.elements ?? [],
-    files: data.files ?? {},
+    elements: sanitizeElements(data.elements ?? []),
+    files: sanitizeFiles(data.files ?? {}),
     backgroundColor: data.background_color ?? "#ffffff",
   };
 }
@@ -87,7 +91,9 @@ async function saveTime(mindMapId: string, segundos: number): Promise<void> {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.message ?? `Falha ao registrar o tempo (status ${response.status})`);
+    throw new Error(
+      body?.message ?? `Falha ao registrar o tempo (status ${response.status})`,
+    );
   }
 }
 
@@ -97,9 +103,15 @@ interface MindMapProps {
   onVoltar: () => void;
 }
 
-export default function MindMap({ mindMapId, onFinish , onVoltar}: MindMapProps) {
+export default function MindMap({
+  mindMapId,
+  onFinish,
+  onVoltar,
+}: MindMapProps) {
   const [initialData, setInitialData] = useState<MindMapDocument | null>(null);
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle",
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [timer, setTimer] = useState<TimerState>(TIMER_IDLE);
@@ -151,27 +163,35 @@ export default function MindMap({ mindMapId, onFinish , onVoltar}: MindMapProps)
       }));
     } else {
       setNow(Date.now());
-      setTimer((t) => ({ status: "running", acumulado: t.acumulado, inicio: Date.now() }));
+      setTimer((t) => ({
+        status: "running",
+        acumulado: t.acumulado,
+        inicio: Date.now(),
+      }));
     }
   };
 
   const handleFinish = async () => {
-  const total =
-    timer.acumulado +
-    (timer.status === "running" && timer.inicio ? Date.now() - timer.inicio : 0);
-  const seconds = Math.floor(total / 1000);
+    const total =
+      timer.acumulado +
+      (timer.status === "running" && timer.inicio
+        ? Date.now() - timer.inicio
+        : 0);
+    const seconds = Math.floor(total / 1000);
 
-  try {
-    await saveTime(mindMapId, seconds);
-    setTimer({ status: "finished", acumulado: total, inicio: null });
-    setErrorMessage(null);
-    onFinish?.(seconds);
-  } catch (err) {
-    setTimer({ status: "paused", acumulado: total, inicio: null });
-    setStatus("error");
-    setErrorMessage(err instanceof Error ? err.message : "Erro ao registrar o tempo");
-  }
-};
+    try {
+      await saveTime(mindMapId, seconds);
+      setTimer({ status: "finished", acumulado: total, inicio: null });
+      setErrorMessage(null);
+      onFinish?.(seconds);
+    } catch (err) {
+      setTimer({ status: "paused", acumulado: total, inicio: null });
+      setStatus("error");
+      setErrorMessage(
+        err instanceof Error ? err.message : "Erro ao registrar o tempo",
+      );
+    }
+  };
 
   const handleReset = () => setTimer(TIMER_IDLE);
 
@@ -181,15 +201,24 @@ export default function MindMap({ mindMapId, onFinish , onVoltar}: MindMapProps)
     loadMindMap(mindMapId)
       .then((doc) => {
         if (cancelled) return;
-        const data: MindMapDocument =
-          doc ?? { elements: [], files: {}, backgroundColor: "#ffffff" };
-        lastSignature.current = signature(data.elements, data.backgroundColor, data.files);
+        const data: MindMapDocument = doc ?? {
+          elements: [],
+          files: {},
+          backgroundColor: "#ffffff",
+        };
+        lastSignature.current = signature(
+          data.elements,
+          data.backgroundColor,
+          data.files,
+        );
         setInitialData(data);
       })
       .catch((err) => {
         if (!cancelled) {
           setStatus("error");
-          setErrorMessage(err instanceof Error ? err.message : "Erro ao carregar o mind map");
+          setErrorMessage(
+            err instanceof Error ? err.message : "Erro ao carregar o mind map",
+          );
         }
       });
 
@@ -209,18 +238,28 @@ export default function MindMap({ mindMapId, onFinish , onVoltar}: MindMapProps)
 
     try {
       await saveMindMap(mindMapId, doc);
-      lastSignature.current = signature(doc.elements, doc.backgroundColor, doc.files);
+      lastSignature.current = signature(
+        doc.elements,
+        doc.backgroundColor,
+        doc.files,
+      );
       setStatus("saved");
       setErrorMessage(null);
     } catch (err) {
-      pendingDoc.current ??= doc; 
+      pendingDoc.current ??= doc;
       setStatus("error");
-      setErrorMessage(err instanceof Error ? err.message : "Erro ao salvar o mind map");
+      setErrorMessage(
+        err instanceof Error ? err.message : "Erro ao salvar o mind map",
+      );
     }
   }, [mindMapId]);
 
   const handleChange = useCallback(
-    (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
+    (
+      elements: readonly ExcalidrawElement[],
+      appState: AppState,
+      files: BinaryFiles,
+    ) => {
       const sig = signature(elements, appState.viewBackgroundColor, files);
       if (sig === lastSignature.current) return;
 
@@ -268,16 +307,15 @@ export default function MindMap({ mindMapId, onFinish , onVoltar}: MindMapProps)
       <div className={styles.blobBottomLeftSmall} />
 
       <div className={styles.topBar}>
-         <button className={styles.btnGhost} onClick={onVoltar} type="button">
-            <ArrowLeft size={18} />
-            Voltar
-          </button>
+        <button className={styles.btnGhost} onClick={onVoltar} type="button">
+          <ArrowLeft size={18} />
+          Voltar
+        </button>
         <div
           className={`${styles.timer} ${isRunning ? styles.timerRunning : ""} ${
             isFinished ? styles.timerFinished : ""
           }`}
         >
-         
           <span className={styles.timerDot} />
           <span className={styles.timerDisplay}>{formatTime(elapsed)}</span>
 

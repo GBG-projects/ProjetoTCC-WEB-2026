@@ -8,17 +8,27 @@ type Status = "idle" | "enviando" | "ok" | "erro";
 
 const ERROS: Record<string, string> = {
   invalido: "Link inválido, expirado ou já utilizado. Solicite um novo link.",
-  dados: "Dados inválidos. A senha precisa ter pelo menos 8 caracteres.",
+  dados: "Dados inválidos. Confira se a senha segue as regras.",
   servidor: "Não foi possível redefinir agora. Tente novamente em instantes.",
 };
 
 function forcaDaSenha(s: string) {
   let n = 0;
-  if (s.length >= 8) n++;
+  if (s.length >= 12) n++;
   if (/[A-Z]/.test(s) && /[a-z]/.test(s)) n++;
   if (/\d/.test(s)) n++;
   if (/[^A-Za-z0-9]/.test(s)) n++;
   return n;
+}
+const REGRAS =
+  "Use de 12 a 72 caracteres, com letra maiúscula, minúscula, número e símbolo (ex.: !@#$%^&*).";
+
+function senhaValida(s: string) {
+  return (
+    s.length >= 12 && s.length <= 72 &&
+    /[a-z]/.test(s) && /[A-Z]/.test(s) &&
+    /\d/.test(s) && /[^A-Za-z0-9]/.test(s)
+  );
 }
 
 const CORES = ["#fda4af", "#fda4af", "#fcd34d", "#6ee7b7", "#6ee7b7"];
@@ -64,6 +74,11 @@ function Formulario({ token }: { token: string }) {
       setMensagem("As senhas não são iguais.");
       return;
     }
+    if (!senhaValida(senha)) {
+  setStatus("erro");
+  setMensagem(REGRAS);
+  return;
+}
 
     setStatus("enviando");
     try {
@@ -79,7 +94,7 @@ function Formulario({ token }: { token: string }) {
       }
 
       const data = await res.json().catch(() => ({}));
-      setMensagem(ERROS[data.erro] ?? ERROS.servidor);
+setMensagem((data.erro === "dados" && data.mensagem) || ERROS[data.erro] || ERROS.servidor);
       setStatus("erro");
     } catch {
       setMensagem(ERROS.servidor);
@@ -91,10 +106,8 @@ function Formulario({ token }: { token: string }) {
 
   return (
     <div className={styles.card}>
-      <div className={styles.icone} aria-hidden="true">🔒</div>
       <h1 className={styles.title}>Criar nova senha</h1>
-      <p className={styles.subtitle}>Escolha uma senha com pelo menos 8 caracteres.</p>
-
+<p className={styles.subtitle}>Escolha uma nova senha. {REGRAS}</p>
       <form onSubmit={enviar} className={styles.form}>
         <div>
           <label htmlFor="senha" className={styles.label}>Nova senha</label>
@@ -102,11 +115,12 @@ function Formulario({ token }: { token: string }) {
             id="senha"
             type="password"
             required
-            minLength={8}
+            minLength={12}
+            maxLength={72}
             autoComplete="new-password"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            placeholder="Mínimo de 8 caracteres"
+            placeholder="Mínimo de 12 caracteres"
             className={styles.input}
           />
           <div className={styles.forca} aria-hidden="true">
@@ -120,7 +134,8 @@ function Formulario({ token }: { token: string }) {
             id="confirma"
             type="password"
             required
-            minLength={8}
+            minLength={12}
+            maxLength={72}
             autoComplete="new-password"
             value={confirma}
             onChange={(e) => setConfirma(e.target.value)}

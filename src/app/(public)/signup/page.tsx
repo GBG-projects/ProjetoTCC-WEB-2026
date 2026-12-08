@@ -27,13 +27,13 @@ export default function Signup() {
     const nome = name.trim();
     const emailLimpo = email.trim();
 
-    if (nome.length < 3 || nome.length > 255) {
-      toastErro("Seu nome deve possuir entre 3 e 255 caracteres");
+    if (nome.length < 3 || nome.length > 100) {
+      toastErro("Seu nome deve possuir entre 3 e 100 caracteres");
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (emailLimpo.length > 255 || !emailRegex.test(emailLimpo)) {
+    if (emailLimpo.length > 150 || !emailRegex.test(emailLimpo)) {
       toastErro("Por favor, insira um e-mail válido");
       return;
     }
@@ -43,10 +43,11 @@ export default function Signup() {
       !/[a-z]/.test(password) ||
       !/[A-Z]/.test(password) ||
       !/[0-9]/.test(password) ||
-      !/[!@#$%^&*]/.test(password)
+      !/[^A-Za-z0-9]/.test(password) ||
+      password.length > 72
     ) {
       toastErro(
-        "Sua senha deve possuir pelo menos 12 caracteres, uma letra minúscula [a-z], uma maiúscula [A-Z], um número [0-9] e um caractere especial [!@#$%^&*]",
+        "Sua senha deve possuir pelo menos 12 caracteres e no máximo 72, uma letra minúscula [a-z], uma maiúscula [A-Z], um número [0-9] e um caractere especial",
       );
       return;
     }
@@ -78,9 +79,14 @@ export default function Signup() {
       const dados = await response.json();
 
       if (!response.ok) {
-        toastErro(dados.erro);
-        return;
-      }
+  const primeiroDetalhe = Object.values(dados.detalhes ?? {})[0];
+  toastErro(
+    (typeof primeiroDetalhe === "string" && primeiroDetalhe) ||
+      dados.erro ||
+      "Erro ao cadastrar usuário",
+  );
+  return;
+}
       toastAviso("Um token de verificação foi enviado para a sua conta");
       router.push("/signin");
     } catch (error) {
@@ -122,7 +128,7 @@ export default function Signup() {
             )}
 
             <input
-              accept="image/*"
+              accept="image/png, image/jpeg"
               type="file"
               hidden
               onChange={(e) => {
